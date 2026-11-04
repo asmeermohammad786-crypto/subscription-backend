@@ -63,11 +63,23 @@ function nextFixedBillingDayEpoch(day) {
   return Math.floor(targetUTCms / 1000);
 }
 
+// Plans whose first charge happens exactly 1 month after signup
+// (same day-of-month, same time). Later cycles repeat on that same day.
+const PLAN_START_NEXT_MONTH = {
+  "plan_Tu8oaBwvbXwrAo": true  // Account Services Rs299 -> first debit next month
+};
+
 function firstStartEpoch(plan_id) {
   const fixedDay = PLAN_FIXED_BILLING_DAY[plan_id];
-  return fixedDay
-    ? nextFixedBillingDayEpoch(fixedDay)
-    : Math.floor(Date.now() / 1000) + ((PLAN_START_DELAY_DAYS[plan_id] || DEFAULT_START_DELAY_DAYS) * 24 * 60 * 60);
+  if (fixedDay) return nextFixedBillingDayEpoch(fixedDay);
+
+  if (PLAN_START_NEXT_MONTH[plan_id]) {
+    const now = Date.now();
+    const todayIST = new Date(now + IST_OFFSET_MS).getUTCDate();
+    return Math.floor(addMonths(now, 1, todayIST) / 1000);
+  }
+
+  return Math.floor(Date.now() / 1000) + ((PLAN_START_DELAY_DAYS[plan_id] || DEFAULT_START_DELAY_DAYS) * 24 * 60 * 60);
 }
 
 /* ===================== OLD SYSTEM (unchanged) ===================== */
