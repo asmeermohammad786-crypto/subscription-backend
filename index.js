@@ -40,6 +40,13 @@ const PLAN_START_DELAY_DAYS = {
 // to that day locks every future cycle to it too.
 const PLAN_FIXED_BILLING_DAY = {
   "plan_TeWkqaj3X32wuk": 14 // Monthly Pro -> always charges on the 14th (IST)
+  ,"plan_Tu8oaBwvbXwrAo": 7 // Account Services Rs299 -> 7th (IST)
+};
+
+// Plans whose first debit starts only after N months (then on the fixed billing day)
+const PLAN_START_DELAY_MONTHS = {
+  "plan_TeWkqaj3X32wuk": 4, // Monthly Pro (Rs1500)
+  "plan_Tu8oaBwvbXwrAo": 4  // Account Services (Rs299)
 };
 
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
@@ -48,38 +55,24 @@ const FIXED_BILLING_HOUR_IST = 5; // 5:00 AM IST
 // Returns the epoch seconds (UTC) for the next occurrence of `day` of the
 // month, at FIXED_BILLING_HOUR_IST (IST). If today (IST) is already past
 // `day`, rolls to next month.
-function nextFixedBillingDayEpoch(day) {
+function nextFixedBillingDayEpoch(day, delayMonths = 0) {
   const nowIST = new Date(Date.now() + IST_OFFSET_MS);
-  let year = nowIST.getUTCFullYear();
+  const year = nowIST.getUTCFullYear();
   let month = nowIST.getUTCMonth(); // 0-indexed
   const todayDate = nowIST.getUTCDate();
 
-  if (todayDate >= day) {
-    month += 1;
-    if (month > 11) { month = 0; year += 1; }
-  }
+  if (todayDate >= day) month += 1;
+  month += delayMonths; // Date.UTC handles year rollover
 
   const targetUTCms = Date.UTC(year, month, day, FIXED_BILLING_HOUR_IST, 0, 0) - IST_OFFSET_MS;
   return Math.floor(targetUTCms / 1000);
 }
 
-// Plans whose first charge happens exactly 1 month after signup
-// (same day-of-month, same time). Later cycles repeat on that same day.
-const PLAN_START_NEXT_MONTH = {
-  "plan_Tu8oaBwvbXwrAo": true  // Account Services Rs299 -> first debit next month
-};
-
 function firstStartEpoch(plan_id) {
   const fixedDay = PLAN_FIXED_BILLING_DAY[plan_id];
-  if (fixedDay) return nextFixedBillingDayEpoch(fixedDay);
-
-  if (PLAN_START_NEXT_MONTH[plan_id]) {
-    const now = Date.now();
-    const todayIST = new Date(now + IST_OFFSET_MS).getUTCDate();
-    return Math.floor(addMonths(now, 1, todayIST) / 1000);
-  }
-
-  return Math.floor(Date.now() / 1000) + ((PLAN_START_DELAY_DAYS[plan_id] || DEFAULT_START_DELAY_DAYS) * 24 * 60 * 60);
+  return fixedDay
+    ? nextFixedBillingDayEpoch(fixedDay, PLAN_START_DELAY_MONTHS[plan_id])
+    : Math.floor(Date.now() / 1000) + ((PLAN_START_DELAY_DAYS[plan_id] || DEFAULT_START_DELAY_DAYS) * 24 * 60 * 60);
 }
 
 /* ===================== OLD SYSTEM (unchanged) ===================== */
